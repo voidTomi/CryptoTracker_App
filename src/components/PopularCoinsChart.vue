@@ -1,17 +1,18 @@
 <script setup>
-import { ref, onMounted, computed } from "vue";
-import { Line } from "vue-chartjs";
+import {ref, onMounted, computed} from "vue";
+import {Line} from "vue-chartjs";
 import ChartService from "../service/chartService";
-import { Chart, registerables } from "chart.js";
-import { useCoinsStore } from "../store/coinsStore";
+import {Chart, registerables} from "chart.js";
+import {useCoinsStore} from "../store/coinsStore";
+
 Chart.register(...registerables);
 
 const coinsStore = useCoinsStore();
 
 const topCoins = computed(() => {
   return [...coinsStore.coinDataTop50]
-    .sort((a, b) => parseFloat(b.volumeUsd24Hr) - parseFloat(a.volumeUsd24Hr))
-    .slice(0, 4);
+      .sort((a, b) => parseFloat(b.volumeUsd24Hr) - parseFloat(a.volumeUsd24Hr))
+      .slice(0, 4);
 });
 
 const coinColors2 = ref({});
@@ -22,38 +23,29 @@ const colors = [
   "rgba(255, 206, 86, 0.5)",
 ];
 
-const selectedCoinData = ref("1DAY");
+const selectedInterval = ref("1DAY"); // dropdown interval
 const chartData = ref({});
 
 const chartOptions = {
   responsive: true,
-  interaction: {
-    mode: "index",
-    intersect: true,
-  },
+  interaction: {mode: "index", intersect: true},
   plugins: {
     tooltip: {
       enabled: true,
       mode: "index",
       intersect: true,
       callbacks: {
-        label: function (context) {
-          return `Price: $${formatPrice(context.parsed.y)}`;
-        },
+        label: (context) => `Price: $${formatPrice(context.parsed.y)}`,
       },
     },
   },
-  scales: {
-    x: { display: false },
-    y: { display: true },
-  },
+  scales: {x: {display: false}, y: {display: true}},
 };
 
 const fetchChartData = async () => {
   for (const coin of topCoins.value) {
     try {
-      const response = await ChartService.getChart(coin.id, selectedCoinData.value);
-
+      const response = await ChartService.getChart(coin.id, selectedInterval.value);
       const chartArray = response.data?.data;
 
       if (chartArray && chartArray.length > 0) {
@@ -84,6 +76,10 @@ const fetchChartData = async () => {
   }
 };
 
+const onIntervalChange = () => {
+  fetchChartData();
+};
+
 onMounted(() => {
   topCoins.value.forEach((coin, index) => {
     coinColors2.value[coin.id] = {
@@ -91,40 +87,46 @@ onMounted(() => {
       borderColor: colors[index].replace("0.5", "1"),
     };
   });
-
   fetchChartData();
 });
 
 function formatPrice(price) {
-  if (price >= 1.01) return price.toFixed(2)
+  if (price >= 1.01) return price.toFixed(2);
 
-  const [_, decimals] = price.toString().split(".")
-  if (!decimals) return price.toFixed(2)
+  const [_, decimals] = price.toString().split(".");
+  if (!decimals) return price.toFixed(2);
 
-  const firstNonZeroIndex = decimals.search(/[^0]/)
+  const firstNonZeroIndex = decimals.search(/[^0]/);
 
-  if (firstNonZeroIndex >= 4) {
-    return price.toFixed(8)
-  } else if (firstNonZeroIndex >= 2) {
-    return price.toFixed(4)
-  } else {
-    return price.toFixed(2)
-  }
+  if (firstNonZeroIndex >= 4) return price.toFixed(8);
+  else if (firstNonZeroIndex >= 2) return price.toFixed(4);
+  else return price.toFixed(2);
 }
 </script>
 
 <template>
-  <div className="bg-[#1B2028] rounded-[10px] p-[20px] w-[1000px] flex flex-wrap justify-around">
-    <h1 className="font-bold text-white w-full text-center mb-4 text-3xl">
+  <div class="bg-[#1B2028] rounded-[10px] p-[20px] w-[1000px] flex flex-wrap justify-around">
+    <h1 class="font-bold text-white w-full text-center mb-4 text-3xl">
       Today's most popular coins chart
     </h1>
 
-    <div v-for="coin in topCoins" :key="coin.id" className="w-[45%] mb-6">
+    <!----------Dropdown---------->
+    <div class="w-full mb-4 text-center">
+      <label for="interval" class="text-white mr-2">Select Time Interval:</label>
+      <select id="interval" v-model="selectedInterval" @change="onIntervalChange">
+        <option value="1DAY">1 hour</option>
+        <option value="7DAY">1 week</option>
+        <option value="1MTH">1 month</option>
+      </select>
+    </div>
+
+    <!-- Графиките -->
+    <div v-for="coin in topCoins" :key="coin.id" class="w-[45%] mb-6">
       <h2 class="text-white font-bold text-center mb-2">{{ coin.symbol }} Price</h2>
       <Line
-        v-if="chartData[coin.id] && chartData[coin.id].labels.length > 0"
-        :data="chartData[coin.id]"
-        :options="chartOptions"
+          v-if="chartData[coin.id] && chartData[coin.id].labels.length > 0"
+          :data="chartData[coin.id]"
+          :options="chartOptions"
       />
       <p v-else class="text-white text-center">
         Error fetching chart data for {{ coin.symbol }}
